@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f2e8;
+  --color-paper-deep: #efe6d5;
+  --color-ink: #29231c;
+  --color-ink-soft: #5d5244;
+  --color-line: #ddd1ba;
+  --color-cinnabar: #9a3b2c;
+  --color-jade: #336459;
+  --font-serif-tc: "Noto Serif TC", "Source Han Serif TC", "Songti TC", "Songti SC", "SimSun", serif;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-serif-tc);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #e5cfae;
+}
+
+.reading-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 17px;
+  line-height: 2.1;
+  letter-spacing: 0.01em;
+}
+
+.reading-body::first-letter {
+  font-size: 1.05em;
+}
+
+.paper-card {
+  background: #fffdf7;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 1px 0 rgba(41, 35, 28, 0.04);
+}
+
+.hairline {
+  border-color: var(--color-line);
+}

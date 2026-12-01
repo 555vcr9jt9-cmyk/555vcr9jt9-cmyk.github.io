@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env*.local
+seed/*.json
+*.log
+.DS_Store
+next-env.d.ts
+
+public/ocr-data/

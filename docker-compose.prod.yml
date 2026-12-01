@@ -1,0 +1,107 @@
+# 整站生產部署：db + minio + ocr + app
+# 使用方式：先 cp .env.prod.example .env.prod 並改密碼，再
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+name: shuge
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kb}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?請在 .env.prod 設定 POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-kb}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-kbminio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?請在 .env.prod 設定 S3_SECRET_ACCESS_KEY}
+    volumes:
+      - miniodata:/data
+
+  createbucket:
+    image: minio/mc:latest
+    restart: "no"
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-kbminio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY}
+      BUCKET: ${S3_BUCKET:-kb-books}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 2; done
+        mc mb -p "local/$$BUCKET" || true
+
+  ocr:
+    build:
+      context: .
+      dockerfile: Dockerfile.ocr
+    restart: unless-stopped
+    environment:
+      PADDLE_OCR_LANG: ${OCR_LANG:-chinese_cht}
+      OCR_MCP_HOST: 0.0.0.0
+      OCR_MCP_PORT: "8787"
+      OCR_MCP_TOKEN: ${OCR_MCP_TOKEN:?請在 .env.prod 設定 OCR_MCP_TOKEN}
+    expose:
+      - "8787"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      createbucket:
+        condition: service_completed_successfully
+      ocr:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-kb}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kb}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-kb-books}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-kbminio}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_FORCE_PATH_STYLE: "true"
+      RUN_MIGRATIONS_ON_BOOT: "true"
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.12}
+      QUOTA_ASK_MONTHLY: ${QUOTA_ASK_MONTHLY:-300}
+      QUOTA_UPLOAD_MONTHLY: ${QUOTA_UPLOAD_MONTHLY:-30}
+      OCR_MCP_URL: http://ocr:8787/mcp
+      OCR_MCP_TOOL: paddle_ocr
+      OCR_MCP_ARG_FIELD: image_base64
+      OCR_LANG: ${OCR_LANG:-chinese_cht}
+      OCR_MCP_TOKEN: ${OCR_MCP_TOKEN}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+
+volumes:
+  pgdata:
+  miniodata:
