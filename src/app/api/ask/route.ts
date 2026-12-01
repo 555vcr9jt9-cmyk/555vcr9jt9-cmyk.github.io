@@ -7,7 +7,7 @@ import { answerFromBook } from '@/lib/llm'
 import { consumeQuota } from '@/lib/quota'
 
 export const runtime = 'nodejs'
-export const maxDuration = 120
+export const maxDuration = 60
 
 const schema = z.object({
   bookId: z.string().uuid(),

@@ -8,8 +8,10 @@ let queue: Promise<unknown> = Promise.resolve()
 function bundledLangPath(): string | undefined {
   const override = process.env.TESSERACT_LANG_PATH?.trim()
   if (override) return override
-  const local = path.join(process.cwd(), 'public', 'ocr-data')
-  if (existsSync(path.join(local, 'chi_tra.traineddata'))) return local
+  for (const candidate of ['assets/ocr-data', 'public/ocr-data']) {
+    const dir = path.join(process.cwd(), candidate)
+    if (existsSync(path.join(dir, 'chi_tra.traineddata'))) return dir
+  }
   return undefined
 }
 

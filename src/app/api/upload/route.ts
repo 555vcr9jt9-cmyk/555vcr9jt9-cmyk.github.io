@@ -7,7 +7,7 @@ import { textToPages } from '@/lib/text'
 import { consumeQuota } from '@/lib/quota'
 
 export const runtime = 'nodejs'
-export const maxDuration = 300
+export const maxDuration = 60
 
 const MAX_BYTES = 60 * 1024 * 1024
 
